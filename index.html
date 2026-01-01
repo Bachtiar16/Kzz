@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pemberitahuan Tugas</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .task-card {
+            transition: all 0.3s ease;
+            border-left: 4px solid #3b82f6;
+        }
+        .task-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .admin-panel {
+            background: linear-gradient(135deg, #6ee7b7, #3b82f6);
+        }
+        .search-container {
+            position: relative;
+        }
+        .search-container i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6b7280;
+        }
+        .search-container input {
+            padding-left: 36px;
+        }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        .completed-task {
+            opacity: 0.7;
+            text-decoration: line-through;
+        }
+        .empty-state {
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+            border-radius: 12px;
+            padding: 2rem;
+        }
+        /* Animasi modal yang lebih stabil */
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center">
+                <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center text-white">
+                    <i class="fas fa-tasks"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900 ml-3">Sistem Pemberitahuan Tugas</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="text-sm text-gray-600 hidden sm:block">Data disimpan di browser Anda</span>
+                <button id="adminBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center transition duration-300 pulse">
+                    <i class="fas fa-user-lock mr-2"></i> Login Admin
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <!-- Stats Card -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-xl p-4 shadow-sm border-l-4 border-blue-500">
+                <div class="text-2xl font-bold text-blue-600" id="totalTasks">0</div>
+                <div class="text-sm text-gray-600">Total Tugas</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border-l-4 border-red-500">
+                <div class="text-2xl font-bold text-red-600" id="highPriority">0</div>
+                <div class="text-sm text-gray-600">Prioritas Tinggi</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border-l-4 border-yellow-500">
+                <div class="text-2xl font-bold text-yellow-600" id="mediumPriority">0</div>
+                <div class="text-sm text-gray-600">Prioritas Sedang</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border-l-4 border-green-500">
+                <div class="text-2xl font-bold text-green-600" id="lowPriority">0</div>
+                <div class="text-sm text-gray-600">Prioritas Rendah</div>
+            </div>
+        </div>
+
+        <!-- Search Section -->
+        <div class="mb-8">
+            <div class="search-container max-w-md mx-auto">
+                <i class="fas fa-search"></i>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="Cari tugas berdasarkan judul atau deskripsi..." 
+                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm"
+                >
+            </div>
+        </div>
+
+        <!-- Tasks Section -->
+        <div id="tasksContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Tasks will be populated here by JavaScript -->
+        </div>
+    </main>
+
+    <!-- Admin Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 flex items-center">
+                    <i class="fas fa-lock mr-2 text-blue-500"></i>
+                    Login Admin
+                </h2>
+                <button id="closeLoginModal" class="text-gray-500 hover:text-gray-700 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="loginForm">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="username">Username</label>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                        placeholder="Masukkan username"
+                        required
+                    >
+                </div>
+                <div class="mb-6">
+                    <label class="block text-gray-700 mb-2" for="password">Password</label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                        placeholder="Masukkan password"
+                        required
+                    >
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition duration-300 font-medium flex items-center justify-center">
+                    <i class="fas fa-sign-in-alt mr-2"></i> Login
+                </button>
+            </form>
+            <div class="mt-4 text-center text-sm text-gray-500">
+                <p>Credentials: <span class="font-mono bg-gray-100 px-1 rounded">admin / admin123</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Panel Modal -->
+    <div id="adminPanel" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-screen overflow-hidden">
+            <div class="admin-panel p-6">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-2xl font-bold text-white flex items-center">
+                        <i class="fas fa-cog mr-2"></i> Panel Admin
+                    </h2>
+                    <button id="closeAdminPanel" class="text-white hover:text-gray-200 transition-colors">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6 max-h-[70vh] overflow-y-auto">
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-plus-circle mr-2 text-blue-500"></i> Tambah Tugas Baru
+                    </h3>
+                    <form id="taskForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-gray-700 mb-2" for="taskTitle">Judul Tugas</label>
+                            <input 
+                                type="text" 
+                                id="taskTitle" 
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                                placeholder="Masukkan judul tugas"
+                                required
+                            >
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-gray-700 mb-2" for="taskDescription">Deskripsi</label>
+                            <textarea 
+                                id="taskDescription" 
+                                rows="3" 
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                                placeholder="Masukkan deskripsi tugas"
+                                required
+                            ></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 mb-2" for="taskDate">Tanggal Deadline</label>
+                            <input 
+                                type="date" 
+                                id="taskDate" 
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                                required
+                            >
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 mb-2" for="taskPriority">Prioritas</label>
+                            <select 
+                                id="taskPriority" 
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                required
+                            >
+                                <option value="Rendah">Rendah</option>
+                                <option value="Sedang">Sedang</option>
+                                <option value="Tinggi">Tinggi</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2 flex justify-end space-x-3 pt-2">
+                            <button type="button" id="clearFormBtn" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition duration-300 flex items-center">
+                                <i class="fas fa-eraser mr-2"></i> Clear
+                            </button>
+                            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition duration-300 flex items-center" id="submitBtn">
+                                <i class="fas fa-plus mr-2"></i> Tambah Tugas
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-list mr-2 text-blue-500"></i> Daftar Tugas
+                    </h3>
+                    <div id="adminTasksList" class="space-y-3">
+                        <!-- Admin tasks will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Load tasks from localStorage or use default data
+        let tasks = JSON.parse(localStorage.getItem('tasks')) || [
+            {
+                id: 1,
+                title: "Tugas Matematika Bab 5",
+                description: "Kerjakan soal latihan halaman 120-125",
+                date: "2025-11-25",
+                priority: "Tinggi",
+                completed: false
+            },
+            {
+                id: 2,
+                title: "Presentasi Proyek Akhir",
+                description: "Presentasi kelompok tentang sistem informasi",
+                date: "2025-12-01",
+                priority: "Tinggi",
+                completed: false
+            },
+            {
+                id: 3,
+                title: "Tugas Bahasa Inggris",
+                description: "Buat esai tentang teknologi masa depan (500 kata)",
+                date: "2025-11-28",
+                priority: "Sedang",
+                completed: false
+            }
+        ];
+
+        // Save tasks to localStorage
+        function saveTasksToLocalStorage() {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            updateStats();
+        }
+
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalTasks').textContent = tasks.length;
+            document.getElementById('highPriority').textContent = tasks.filter(t => t.priority === 'Tinggi').length;
+            document.getElementById('mediumPriority').textContent = tasks.filter(t => t.priority === 'Sedang').length;
+            document.getElementById('lowPriority').textContent = tasks.filter(t => t.priority === 'Rendah').length;
+        }
+
+        // DOM Elements
+        const loginModal = document.getElementById('loginModal');
+        const adminPanel = document.getElementById('adminPanel');
+        const adminBtn = document.getElementById('adminBtn');
+        const closeLoginModal = document.getElementById('closeLoginModal');
+        const closeAdminPanel = document.getElementById('closeAdminPanel');
+        const loginForm = document.getElementById('loginForm');
+        const taskForm = document.getElementById('taskForm');
+        const searchInput = document.getElementById('searchInput');
+        const tasksContainer = document.getElementById('tasksContainer');
+        const adminTasksList = document.getElementById('adminTasksList');
+        const clearFormBtn = document.getElementById('clearFormBtn');
+        const submitBtn = document.getElementById('submitBtn');
+
+        // Initialize stats
+        updateStats();
+
+        // Event Listeners
+        adminBtn.addEventListener('click', () => {
+            loginModal.classList.remove('hidden');
+        });
+
+        closeLoginModal.addEventListener('click', () => {
+            loginModal.classList.add('hidden');
+            loginForm.reset();
+        });
+
+        closeAdminPanel.addEventListener('click', () => {
+            adminPanel.classList.add('hidden');
+        });
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            // Simple admin credentials
+            if (username === 'admin' && password === 'admin123') {
+                loginModal.classList.add('hidden');
+                adminPanel.classList.remove('hidden');
+                renderAdminTasks();
+                loginForm.reset();
+            } else {
+                alert('Username atau password salah!\nGunakan: admin / admin123');
+            }
+        });
+
+        taskForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newTask = {
+                id: Date.now(),
+                title: document.getElementById('taskTitle').value,
+                description: document.getElementById('taskDescription').value,
+                date: document.getElementById('taskDate').value,
+                priority: document.getElementById('taskPriority').value,
+                completed: false
+            };
+            
+            tasks.push(newTask);
+            saveTasksToLocalStorage();
+            renderTasks();
+            renderAdminTasks();
+            taskForm.reset();
+            submitBtn.innerHTML = '<i class="fas fa-plus mr-2"></i> Tambah Tugas';
+            
+            // Show success message
+            showNotification('Tugas berhasil ditambahkan!', 'success');
+        });
+
+        clearFormBtn.addEventListener('click', () => {
+            taskForm.reset();
+            submitBtn.innerHTML = '<i class="fas fa-plus mr-2"></i> Tambah Tugas';
+        });
+
+        searchInput.addEventListener('input', () => {
+            renderTasks();
+        });
+
+        // Notification system
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 text-white font-medium ${
+                type === 'success' ? 'bg-green-500' : 'bg-red-500'
+            }`;
+            notification.innerHTML = `<i class="fas fa-${type === 'success' ? 'check' : 'exclamation'}-circle mr-2"></i>${message}`;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translateX(100%)';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Render functions
+        function renderTasks() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const filteredTasks = tasks.filter(task => 
+                task.title.toLowerCase().includes(searchTerm) || 
+                task.description.toLowerCase().includes(searchTerm)
+            ).sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            if (filteredTasks.length === 0) {
+                tasksContainer.innerHTML = `
+                    <div class="col-span-full empty-state">
+                        <div class="text-center py-8">
+                            <i class="fas fa-search text-blue-400 text-5xl mb-4"></i>
+                            <h3 class="text-xl font-semibold text-gray-700 mb-2">Tidak ada tugas ditemukan</h3>
+                            <p class="text-gray-500">Coba ubah kata kunci pencarian Anda</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            tasksContainer.innerHTML = filteredTasks.map(task => {
+                const priorityColor = task.priority === 'Tinggi' ? 'border-red-500 bg-red-50' : 
+                                    task.priority === 'Sedang' ? 'border-yellow-500 bg-yellow-50' : 
+                                    'border-green-500 bg-green-50';
+                const priorityClasses = task.priority === 'Tinggi' ? 'bg-red-100 text-red-800' : 
+                                    task.priority === 'Sedang' ? 'bg-yellow-100 text-yellow-800' : 
+                                    'bg-green-100 text-green-800';
+                const taskClasses = task.completed ? 'completed-task' : '';
+                
+                return `
+                    <div class="task-card bg-white rounded-lg p-6 shadow-md border-l-4 ${priorityColor} fade-in ${taskClasses}">
+                        <div class="flex justify-between items-start mb-3">
+                            <h3 class="text-xl font-bold text-gray-800">${task.title}</h3>
+          
